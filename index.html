@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>应用工作室</title>
+<style>
+:root { color-scheme: light; font: 14px/1.5 Arial, 'Microsoft YaHei', sans-serif; color: #111; background: #fff; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+a { color: inherit; }
+button { font: inherit; color: inherit; padding: 0; background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 1px solid currentColor; outline-offset: 5px; }
+[hidden] { display: none !important; }
+header { position: fixed; inset: 0 0 auto; z-index: 2; display: grid; grid-template-columns: 1fr 1fr 1fr; padding: 25px 27px 28px; gap: 16px; pointer-events: none; background: linear-gradient(white 40%, transparent); }
+header a, header button { pointer-events: auto; text-decoration: none; }
+header span { display: block; }
+header .meta { text-align: center; }
+nav { text-align: right; }
+main { padding: 84px 24px 105px; }
+.gallery { display: grid; justify-items: center; gap: 18px; }
+.work { display: block; width: clamp(320px, var(--width), 750px); max-width: 100%; text-decoration: none; position: relative; }
+.art { aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; position: relative; isolation: isolate; animation: arrive .8s both; }
+@keyframes arrive { from { opacity: 0; filter: blur(9px); transform: translateY(9px); } }
+.art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.art .mark { width: 47%; aspect-ratio: 1; position: relative; transition: transform .55s cubic-bezier(.22,1,.36,1); }
+.work:hover .mark, .work:focus-visible .mark { transform: scale(1.08) rotate(-4deg); }
+.ink { background: radial-gradient(ellipse at 54% 35%, #535751, #212320 60%, #111310); }
+.ink .mark { border-radius: 50%; background: repeating-radial-gradient(ellipse at 45% 48%, #e1e4d9 0 1px, #737871 2px 4px, #191c17 5px 9px); box-shadow: 24px 36px 48px #0008; transform: perspective(440px) rotateX(24deg) rotateZ(-12deg); }
+.lime { background: #dbe468; }
+.lime .mark { background: #20271c; clip-path: polygon(0 0, 100% 0, 100% 30%, 30% 30%, 30% 53%, 77% 53%, 77% 81%, 30% 81%, 30% 100%, 0 100%); }
+.blue { background: radial-gradient(ellipse at 60% 25%, #bacdfd, #617aab 75%, #4d628b); }
+.blue .mark { border-radius: 50%; background: linear-gradient(145deg, #d4eaff, #293e66 65%, #758bb6); box-shadow: inset 0 0 33px #e3efff85, 24px 30px 56px #273c686b; }
+.work .caption { position: absolute; z-index: 1; left: 16px; bottom: 14px; padding: 3px 8px; background: #fff; color: #111; opacity: 0; transition: opacity .2s; }
+.work:hover .caption, .work:focus-visible .caption { opacity: 1; }
+.dock { position: fixed; z-index: 3; bottom: 23px; left: 50%; translate: -50% 0; display: flex; background: #f3f3f1ed; border-radius: 30px; padding: 4px; gap: 3px; box-shadow: 0 2px 14px #0001; }
+.dock a { text-decoration: none; white-space: nowrap; border-radius: 24px; padding: 7px 15px; }
+.dock a[aria-current] { background: #fff; }
+.bottom { position: fixed; inset: auto 0 0; height: 95px; background: linear-gradient(transparent, #fff); pointer-events: none; z-index: 2; }
+.index, .detail, .about { max-width: 720px; margin: 30px auto 0; }
+.index a { display: grid; grid-template-columns: 36px 1fr auto; text-decoration: none; }
+.row { padding: 14px 0; border-bottom: 1px solid #ddd; }
+.index a:hover, .version a:hover { text-decoration: underline; }
+.detail .art { width: min(100%, 525px); margin: 0 auto 30px; }
+.detail h1, .about h1 { margin: 0 0 7px; font-size: clamp(29px, 6vw, 52px); line-height: 1.06; font-weight: 500; letter-spacing: -.035em; }
+.detail h2 { font-size: 15px; margin-top: 42px; }
+.version { padding: 14px 0; border-top: 1px solid #ddd; }
+.version-head { display: flex; justify-content: space-between; gap: 15px; }
+.version ul { margin: 8px 0 12px; padding-left: 20px; }
+.version a { display: inline-block; margin: 4px 16px 0 0; text-underline-offset: 3px; }
+.muted, time { color: #595959; }
+.back { display: inline-block; margin-bottom: 20px; text-decoration: none; }
+@media (max-width: 640px) { header { grid-template-columns: 1fr auto; padding: 18px 16px 26px; } header .meta { display: none; } main { padding: 74px 12px 95px; } .gallery { gap: 12px; } .work { width: 100%; } .caption { display: none; } .index,.detail,.about { margin-inline: 9px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div><a href="#projects">应用工作室</a><span class="muted">软件作品与发行版</span></div>
+  <div class="meta muted">独立软件开发</div>
+  <nav><a href="#about">关于</a></nav>
+</header>
+<main id="page" tabindex="-1"></main>
+<div class="bottom" aria-hidden="true"></div>
+<nav class="dock" aria-label="浏览方式">
+  <a href="#projects">作品</a><a href="#catalog">目录</a>
+</nav>
+<script>
+// 在此替换演示应用。image 可填自己的截图路径。releases 按从新到旧排列。
+// downloads 中填上传到 GitHub Releases 的安装包直链：
+// { label: "Windows 安装包", url: "https://github.com/OWNER/REPO/releases/download/v1.2.0/MyApp-Setup.exe" }
+const apps = [
+  { id: "orbit", name: "Orbit", type: "桌面工具", description: "用于整理日常工作区的示例应用。", image: "", theme: "ink", width: "37.8vw", releases: [
+    { tag: "v1.2.0", date: "2026-11-25", changes: ["新增工作区快捷切换。", "调整高分辨率屏幕的界面布局。"], downloads: [] },
+    { tag: "v1.1.0", date: "2026-10-16", changes: ["增加工作区导入和导出。"], downloads: [] },
+    { tag: "v1.0.0", date: "2026-09-02", changes: ["发布首个版本。"], downloads: [] }
+  ] },
+  { id: "form", name: "Form", type: "文件工具", description: "用于批量整理文件的示例应用。", image: "", theme: "lime", width: "34.8vw", releases: [
+    { tag: "v1.0.0", date: "2026-10-16", changes: ["支持批量重命名和结果预览。"], downloads: [] }
+  ] },
+  { id: "tide", name: "Tide", type: "效率工具", description: "用于记录专注时段的示例应用。", image: "", theme: "blue", width: "44.3vw", releases: [
+    { tag: "v1.0.0", date: "2026-09-21", changes: ["支持自定义专注时长。"], downloads: [] }
+  ] }
+];
+const page = document.querySelector("#page");
+const tabs = [...document.querySelectorAll(".dock a")];
+let listRoute = "projects";
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+function link(text, url, className) {
+  const node = element("a", text, className);
+  node.href = url;
+  return node;
+}
+
+function artwork(app) {
+  const surface = element("div", "", `art ${app.theme}`);
+  if (app.image) {
+    const image = element("img");
+    image.src = app.image;
+    image.alt = `${app.name} 界面`;
+    surface.append(image);
+  } else {
+    const mark = element("div", "", "mark");
+    mark.setAttribute("aria-hidden", "true");
+    surface.append(mark);
+  }
+  return surface;
+}
+
+function downloadURL(value) {
+  try {
+    const url = new URL(value);
+    if (url.origin === "https://github.com" && /^\/[^/]+\/[^/]+\/releases\/download\/[^/]+\/[^/]+$/.test(url.pathname)) return url.href;
+  } catch { /* 未填写或格式不合法 */ }
+  return null;
+}
+
+function renderList(mode) {
+  listRoute = mode;
+  const container = element("section", "", mode === "catalog" ? "index" : "gallery");
+  container.setAttribute("aria-label", mode === "catalog" ? "应用目录" : "应用作品");
+  apps.forEach((app, index) => {
+    const card = link("", `#app/${app.id}`, mode === "catalog" ? "row" : "work");
+    card.setAttribute("aria-label", app.name);
+    if (mode === "catalog") {
+      card.append(element("span", String(index + 1).padStart(2, "0"), "muted"), element("span", app.name), element("span", app.type));
+    } else {
+      card.style.setProperty("--width", app.width);
+      const image = artwork(app);
+      image.style.animationDelay = `${Math.min(index, 4) * 0.12}s`;
+      card.append(image, element("span", app.name, "caption"));
+    }
+    container.append(card);
+  });
+  page.append(container);
+}
+
+function renderDetail(app) {
+  const detail = element("article", "", "detail");
+  detail.append(link("← 返回", `#${listRoute}`, "back"), artwork(app), element("h1", app.name), element("p", app.description), element("h2", "历史版本"));
+  app.releases.forEach((release, index) => {
+    const section = element("section", "", "version");
+    const heading = element("div", "", "version-head");
+    const date = element("time", release.date);
+    date.dateTime = release.date;
+    heading.append(element("strong", index === 0 ? `${release.tag} · 最新版` : release.tag), date);
+    section.append(heading);
+    const changes = element("ul");
+    release.changes.forEach(change => changes.append(element("li", change)));
+    section.append(changes);
+    const downloads = release.downloads.flatMap(asset => {
+      const url = downloadURL(asset.url);
+      return url ? [link(`↓ ${asset.label}`, url)] : [];
+    });
+    section.append(...(downloads.length ? downloads : [element("span", "演示版本 · 暂无安装包", "muted")]));
+    detail.append(section);
+  });
+  page.append(detail);
+}
+
+function render(moveFocus = false) {
+  const route = location.hash.slice(1) || "projects";
+  const app = apps.find(item => route === `app/${item.id}`);
+  page.replaceChildren();
+  document.title = app ? `${app.name} · 应用工作室` : "应用工作室";
+  if (app) renderDetail(app);
+  else if (route === "about") {
+    const about = element("section", "", "about");
+    about.append(element("h1", "应用工作室"), element("p", "独立软件作品、版本记录和安装包下载。"), element("p", "当前内容为演示，实际安装包将在接入发行数据后显示。", "muted"));
+    page.append(about);
+  } else renderList(route === "catalog" ? "catalog" : "projects");
+  tabs.forEach(tab => {
+    if (tab.hash === `#${route}`) tab.setAttribute("aria-current", "page");
+    else tab.removeAttribute("aria-current");
+  });
+  if (moveFocus) {
+    window.scrollTo(0, 0);
+    page.focus({ preventScroll: true });
+  }
+}
+window.addEventListener("hashchange", () => render(true));
+render();
+</script>
+</body>
+</html>
