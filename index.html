@@ -42,12 +42,13 @@ body[data-mode="projects"] .catalog-controls{display:none}
 body[data-mode="catalog"] .catalog-view{display:block}
 .viewport-edge{--fade:to bottom;position:fixed;inset-inline:0;height:clamp(78px,12svh,124px);z-index:38;pointer-events:none;background:linear-gradient(var(--fade),#fff 0%,#ffffffb8 32%,#fff0 100%);backdrop-filter:blur(4px);mask-image:linear-gradient(var(--fade),#000 12%,transparent 100%)}
 .viewport-edge::after{content:"";position:absolute;inset:0;backdrop-filter:blur(12px);mask-image:linear-gradient(var(--fade),#000 0%,transparent 68%)}
-.viewport-edge.top{top:0}
+.viewport-edge.top{top:0;height:var(--site-edge-top);backdrop-filter:blur(3px);mask-image:linear-gradient(to bottom,#000,transparent 100%)}
+.viewport-edge.top::after{backdrop-filter:blur(7px);mask-image:linear-gradient(to bottom,#000,transparent 48%)}
 .viewport-edge.bottom{bottom:0;--fade:to top}
 
 .project-panel__button,.tree-node{display:block;width:var(--icon-size);aspect-ratio:1;border-radius:20%}
 .project-panel__icon,.tree-node img{display:block;width:100%;height:100%;object-fit:contain;border-radius:inherit;transition:transform .42s var(--ease)}
-.project-panel__button:hover img,.tree-node:hover img{transform:translateY(-2px)}
+.project-panel__button:hover img{transform:translateY(-2px)}
 
 .alphabet{position:fixed;left:var(--site-edge);top:100px;z-index:6;display:flex;flex-direction:column;gap:0;font-size:11px;line-height:15.5px;color:#b7b7b7;pointer-events:none}
 .alphabet button{width:16px;text-align:center;pointer-events:auto;line-height:15.5px}
@@ -68,14 +69,13 @@ body[data-mode="catalog"] .catalog-view{display:block}
 @media(hover:hover){.tile:hover .hover-label{opacity:1;transform:none}}
 .tile:active .poster{transform:translateY(-1px) scale(.985)}
 .catalog-tree{--icon-size:clamp(64px,10vw,116px);display:grid;justify-items:center;padding:98px 0 90px;overflow:hidden}
-.tree-node{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);animation:tree-float 8s ease-in-out infinite alternate;animation-delay:var(--delay)}
-@keyframes tree-float{to{transform:translate(calc(-50% + var(--float-x)),calc(-50% - 5px))}}
-.tree-graph{position:relative;width:min(88vw,960px);height:max(550px,calc(100svh - 188px));transform:translate(var(--drift-x,0px),var(--drift-y,0px));transition:transform .85s var(--ease)}
+.tree-node{position:absolute;left:0;top:0;transform:translate(var(--x),var(--y)) translate(-50%,-50%)}
+.tree-node.is-active{z-index:1}
+.tree-node.is-active img{transform:scale(1.2)}
+.tree-graph{position:relative;width:min(88vw,960px);height:max(550px,calc(100svh - 188px))}
 .tree-lines{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
-.tree-lines path{fill:none;stroke:#b9b9b9;stroke-width:1;vector-effect:non-scaling-stroke}
-.tree-lines circle{fill:#949494}
-body.reduced-motion .tree-graph{transform:none}
-@media(prefers-reduced-motion:reduce){.tree-graph{transform:none}}
+.tree-lines path{fill:none;stroke:#b9b9b9;stroke-width:1;stroke-linecap:round;transition:stroke-width .35s var(--ease),stroke .35s var(--ease)}
+.tree-lines path.is-active{stroke:#626262;stroke-width:2.5}
 .catalog-resources .poster{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
 .catalog-resources .screen{width:100%;max-width:100%;padding:8px}
 .resource-icon{display:block;width:72px;border-radius:20%}
@@ -190,7 +190,7 @@ for(const p of projects){const s=releaseData.find(a=>a.id===p.id);p.icon=s?.icon
 const byId=id=>document.getElementById(id);
 const body=document.body;
 const dialog=byId('focus');
-let filter='apps',letter='',layout='grid',previousFocus=null;
+let filter='apps',letter='',layout='grid',previousFocus=null,disposeTree=null;
 const reduced=matchMedia('(prefers-reduced-motion:reduce)');
 
 function el(tag,text='',className=''){const n=document.createElement(tag);n.textContent=text;n.className=className;return n;}
@@ -245,34 +245,99 @@ function buildTree(){
   const ns='http://www.w3.org/2000/svg';
   const lines=document.createElementNS(ns,'svg');
   lines.classList.add('tree-lines');
-  lines.setAttribute('viewBox','0 0 100 100');
-  lines.setAttribute('preserveAspectRatio','none');
   lines.setAttribute('aria-hidden','true');
   graph.append(lines);
-  const positions=[[62,14],[79,38],[65,62],[82,86]];
-  projects.forEach((project,i)=>{
-    const [x,y]=positions[i];
-    const branch=document.createElementNS(ns,'path');
-    branch.setAttribute('d',`M 11 50 C 36 50, 32 ${y}, ${x} ${y}`);
-    lines.append(branch);
+  const positions=[[.62,.14],[.79,.38],[.65,.62],[.82,.86]];
+  const branches=projects.map((project,i)=>{
+    const path=document.createElementNS(ns,'path');
+    path.setAttribute('vector-effect','non-scaling-stroke');
+    lines.append(path);
     const node=appIconButton(project,'tree-node');
-    node.style.cssText=`--x:${x}%;--y:${y}%;--delay:${-i*1.7}s;--float-x:${i%2?4:-4}px`;
     graph.append(node);
+    node.addEventListener('pointerenter',event=>{
+      if(event.pointerType==='mouse'||event.pointerType==='pen'){hovered=i;updateActive();}
+    });
+    for(const event of ['pointerleave','pointercancel']){
+      node.addEventListener(event,()=>{if(hovered===i){hovered=-1;updateActive();}});
+    }
+    node.addEventListener('focus',()=>{
+      if(node.matches(':focus-visible')){focused=i;updateActive();}
+    });
+    node.addEventListener('blur',()=>{if(focused===i){focused=-1;updateActive();}});
+    return {path,node,position:positions[i],shift:0};
   });
   tree.append(graph);
-  tree.addEventListener('pointermove',event=>{
-    if(event.pointerType!=='mouse'||motionDisabled())return;
-    const bounds=tree.getBoundingClientRect();
-    graph.style.setProperty('--drift-x',`${(event.clientX/bounds.width-.5)*22}px`);
-    graph.style.setProperty('--drift-y',`${((event.clientY-bounds.top)/bounds.height-.5)*16}px`);
-  });
-  tree.addEventListener('pointerleave',()=>{
-    graph.style.removeProperty('--drift-x');
-    graph.style.removeProperty('--drift-y');
-  });
   byId('catalog-stage').replaceChildren(tree);
+
+  let hovered=-1,focused=-1,active=-1;
+  let width=0,height=0,icon=0,frame=0,lastTime=0,phaseTime=0;
+  const clamp=(value,min,max)=>Math.min(Math.max(value,min),max);
+
+  function draw(now){
+    frame=0;
+    const still=motionDisabled();
+    const elapsed=lastTime?Math.min(now-lastTime,40):0;
+    lastTime=now;
+    if(!still)phaseTime+=elapsed/1000;
+    const smoothing=still?1:1-Math.exp(-elapsed/105);
+    branches.forEach(({path,node,position},i)=>{
+      const distance=i-active;
+      const target=active>=0&&Math.abs(distance)===1?Math.sign(distance)*Math.min(icon*.31,32):0;
+      const branch=branches[i];
+      branch.shift+=(target-branch.shift)*smoothing;
+      const floatX=still?0:Math.sin(phaseTime*(.76+i*.11)+i*1.91)*5;
+      const floatY=still?0:Math.sin(phaseTime*(.92+i*.12)+i*2.19)*7;
+      const inset=icon*.6+4;
+      const x=clamp(width*position[0]+floatX,inset,width-inset).toFixed(2);
+      const y=clamp(height*position[1]+floatY+branch.shift,inset,height-inset).toFixed(2);
+      node.style.setProperty('--x',`${x}px`);
+      node.style.setProperty('--y',`${y}px`);
+      path.setAttribute('d',`M ${width*.11} ${height*.5} C ${width*.36} ${height*.5}, ${width*.32} ${y}, ${x} ${y}`);
+    });
+    if(!still)frame=requestAnimationFrame(draw);
+  }
+
+  function refresh(){
+    cancelAnimationFrame(frame);
+    lastTime=0;
+    draw(performance.now());
+  }
+  function updateActive(){
+    const next=hovered>=0?hovered:focused;
+    if(next===active)return;
+    active=next;
+    branches.forEach(({path,node},i)=>{
+      path.classList.toggle('is-active',i===active);
+      node.classList.toggle('is-active',i===active);
+    });
+    if(motionDisabled())refresh();
+  }
+  function measure(){
+    const bounds=graph.getBoundingClientRect();
+    width=bounds.width;
+    height=bounds.height;
+    icon=branches[0].node.offsetWidth;
+    lines.setAttribute('viewBox',`0 0 ${width} ${height}`);
+    refresh();
+  }
+  measure();
+  const observer=new ResizeObserver(measure);
+  observer.observe(graph);
+  reduced.addEventListener('change',refresh);
+  byId('motion').addEventListener('click',refresh);
+  disposeTree=()=>{
+    cancelAnimationFrame(frame);
+    observer.disconnect();
+    reduced.removeEventListener('change',refresh);
+    byId('motion').removeEventListener('click',refresh);
+  };
+}
+function stopTree(){
+  disposeTree?.();
+  disposeTree=null;
 }
 function renderCatalog(){
+  stopTree();
   body.dataset.layout=layout;
   layout==='grid'?buildGrid():buildTree();
   byId('grid-layout').setAttribute('aria-pressed',String(layout==='grid'));
@@ -290,7 +355,7 @@ function setMode(mode){
   byId('catalog-btn').setAttribute('aria-current',String(mode==='catalog'));
   byId('projects-btn').toggleAttribute('aria-current',mode==='projects');
   byId('catalog-btn').toggleAttribute('aria-current',mode==='catalog');
-  if(mode==='catalog'){buildChrome();renderCatalog();}else buildProjects();
+  if(mode==='catalog'){buildChrome();renderCatalog();}else{stopTree();buildProjects();}
   if(location.hash!=='#'+mode)history.replaceState(null,'','#'+mode);
   scrollTo({top:0,behavior:'instant'});
 }
